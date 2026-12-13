@@ -19,7 +19,7 @@ import { rodTipFor, drawAnglerAndBentRod, drawLineToMouth } from './art/angler.j
 import { drawMangroveLagoon, drawPier, drawFireflies, VIEW } from './art/lagoon.js';
 import { drawWaterReflections, drawCastZones, drawLandingMarker, drawRipples, drawExposedRoots } from './art/water.js';
 import { drawFishBySpecies, fishMouthPoint, fishLengthForCatch } from './art/fish.js';
-import { drawFloat, drawBiteRings, drawNibbleRipple, drawSplashBurst, drawBreachAndSplash, drawDepartingWake } from './art/effects.js';
+import { drawFloat, drawBiteRings, drawNibbleRipple, drawSplashBurst, drawBreachAndSplash, drawBreachForeground, drawDepartingWake } from './art/effects.js';
 import { drawFishingHud, drawLandingPresentation, drawBrokenLinePanel, drawRespliceProgress, SPOT_CHIPS } from './ui/fishingHud.js';
 import { drawSpeciesJournal, drawEveningLedger } from './ui/journal.js';
 import { drawGearComparison, shopHitTest } from './ui/tackleShop.js';
@@ -334,7 +334,12 @@ export function drawGame(ctx, game) {
   const activeZone = game.state === 'charging'
     ? game.projected.zoneId
     : (game.state === 'waiting' || game.state === 'bite' || game.state === 'fight') ? game.cast.zoneId : null;
-  drawCastZones(ctx, activeZone, game.state === 'charging');
+  // The zone map belongs to the cast decision: during the fight it
+  // would only compete with the fish, and the shop and ledger carry
+  // their own readings of the water.
+  if (game.state !== 'fight' && game.state !== 'shop' && game.state !== 'ledger') {
+    drawCastZones(ctx, activeZone, game.state === 'charging');
+  }
   if (game.spotId === 'roots') drawExposedRoots(ctx, game.clock, tideAt(game.clock.activeTicks).label);
   drawRipples(ctx, game.ripples);
   drawPier(ctx, game.clock, timeSec);
@@ -348,10 +353,17 @@ export function drawGame(ctx, game) {
     if (breach) {
       const fishY = fight.surfaceY - breach.lift;
       drawBreachAndSplash(ctx, fight.fishX, fight.surfaceY, breach.t, game.tick - fight.breachTicks);
-      drawFishBySpecies(ctx, fight.species.id, fight.fishX, fishY, len, {
-        flip, wag, angle: flip ? -breach.angle : breach.angle, rimLight: true,
+      // The body turns around its mouth: the mouth holds the point the
+      // line pulls on, and the tail swings down toward the water.
+      const ang = flip ? -breach.angle : breach.angle;
+      const mouthHold = fishMouthPoint(fight.fishX, fishY, len, flip, 0);
+      const swung = fishMouthPoint(0, 0, len, flip, ang);
+      drawFishBySpecies(ctx, fight.species.id, mouthHold.x - swung.x, mouthHold.y - swung.y, len, {
+        flip, wag, angle: ang, rimLight: true,
       });
-      mouth = fishMouthPoint(fight.fishX, fishY, len, flip, flip ? -breach.angle : breach.angle);
+      // spray in front of the body it burst from
+      drawBreachForeground(ctx, fight.fishX, fight.surfaceY, breach.t, game.tick - fight.breachTicks);
+      mouth = mouthHold;
     } else {
       drawFishBySpecies(ctx, fight.species.id, fight.fishX, fight.fishY, len, { flip, wag, silhouette: true });
       mouth = fishMouthPoint(fight.fishX, fight.fishY, len, flip, 0);
@@ -394,12 +406,17 @@ export function drawGame(ctx, game) {
     drawGearComparison(ctx, game);
     return;
   }
+  // The ledger is the day closed and counted: no gameplay HUD behind
+  // it, only the lagoon going dark around the journal page.
+  if (game.state === 'ledger') {
+    drawEveningLedger(ctx, game);
+    return;
+  }
   drawFishingHud(ctx, game);
   if (game.state === 'landing') drawLandingPresentation(ctx, game);
   if (game.state === 'broken') drawBrokenLinePanel(ctx, game);
   if (game.state === 'resplice') drawRespliceProgress(ctx, game);
   if (game.state === 'journal') drawSpeciesJournal(ctx, game);
-  if (game.state === 'ledger') drawEveningLedger(ctx, game);
   void PHASES;
 }
 
