@@ -285,10 +285,17 @@ export function drawFishBySpecies(ctx, speciesId, x, y, size, opts = {}) {
     if (speciesId === 'catfish') drawCatfishBarbels(ctx, size, hgt);
   }
   if (opts.rimLight) {
-    ctx.strokeStyle = 'rgba(255,196,110,0.75)';
-    ctx.lineWidth = 2.4;
+    // warm lantern light catching the back: a 3px rim along the upper
+    // body only, clipped so the belly stays in shadow
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-size * 0.75, -hgt * 0.85, size * 1.5, hgt * 0.8);
+    ctx.clip();
+    ctx.strokeStyle = '#FFD887';
+    ctx.lineWidth = 3;
     bodyPath(ctx, size, hgt, palette.shape);
     ctx.stroke();
+    ctx.restore();
   }
   ctx.restore();
 }
