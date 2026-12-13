@@ -39,12 +39,15 @@ export function drawFishingHud(ctx, game) {
   const tide = tideAt(clock.activeTicks);
   const spot = SPOTS.find((s) => s.id === game.spotId);
 
-  // top-left cluster: clock, phase, spot, tide, wind, spot chips
-  panel(ctx, 14, 12, 500, 148);
+  // Top-left cluster: clock, phase, spot, tide. Wind and the spot
+  // chips are cast-decision tools — mid-fight they step aside so the
+  // fish, the line and the tension meter own the frame.
+  const fighting = game.state === 'fight';
+  panel(ctx, 14, 12, 500, fighting ? 102 : 148);
   text(ctx, clockLabel(clock.activeTicks) + ' · ' + phase.name, 28, 56, 38, '#ffffff');
   text(ctx, spot.name + ' · ' + tide.label + ' TIDE', 28, 94, 29, '#ffd98a');
-  text(ctx, windLabel(windAt(clock.activeTicks)), 500, 56, 24, '#aee3ff', 'right', 600);
-  for (const chip of SPOT_CHIPS) {
+  if (!fighting) text(ctx, windLabel(windAt(clock.activeTicks)), 500, 56, 24, '#aee3ff', 'right', 600);
+  for (const chip of fighting ? [] : SPOT_CHIPS) {
     const active = game.spotId === chip.id;
     ctx.fillStyle = active ? 'rgba(255,184,77,0.95)' : 'rgba(255,255,255,0.1)';
     ctx.beginPath();
@@ -169,13 +172,15 @@ function drawMessage(ctx, game) {
 }
 
 function drawHint(ctx, game) {
+  // No instructional footer during the fight: the tension cluster
+  // already says hold, release, and which way the fish is running.
+  if (game.state === 'fight') return;
   const hints = {
     ready: 'hold to charge a cast · 1/2/3 spot · B shop · L journal',
     charging: 'release to throw — the marker tells the truth',
     flying: 'watch the float…',
     waiting: 'a half dip lies — only the plunge is the bite',
     bite: 'press NOW to hook!',
-    fight: 'hold to reel · release to let it run · keep tension green',
     landing: 'landed!',
     spooked: 'spooked — wait for the full plunge next time',
     stolen: 'bait stolen — press inside the plunge',
@@ -196,7 +201,6 @@ export function drawLandingPresentation(ctx, game) {
   const record = landing.record;
   const t = Math.min(1, landing.ticks / 14);
   const settle = Math.sin(Math.min(1, landing.ticks / 30) * Math.PI) * 10;
-  const creel = creelTotals(game.book);
   const day = dayTotals(game.book);
 
   ctx.fillStyle = 'rgba(6,14,24,0.45)';
@@ -215,11 +219,19 @@ export function drawLandingPresentation(ctx, game) {
   text(ctx, '+' + record.value + ' COINS', 640, 578, 56, '#8fe388', 'center');
   text(ctx, '★'.repeat(record.stars) + '☆'.repeat(5 - record.stars), 640, 612, 30, '#ffc44d', 'center');
 
-  panel(ctx, 340, 636, 600, 52, 0.9);
+  // The day so far, big enough to read at thumbnail size: every
+  // landed fish visibly moves these three numbers.
+  ctx.fillStyle = '#081725';
+  ctx.beginPath();
+  ctx.roundRect(225, 635, 830, 90, 14);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,140,0.32)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
   text(
     ctx,
-    creel.count + ' FISH · ' + kgLabel(creel.kgH) + ' KG · DAY VALUE ' + day.gross,
-    640, 671, 27, '#ffe9b8', 'center', 600,
+    day.count + ' FISH · ' + kgLabel(day.kgH) + ' KG · ' + day.gross + ' COINS',
+    640, 694, 42, '#FFE4A0', 'center', 700,
   );
   void t;
 }

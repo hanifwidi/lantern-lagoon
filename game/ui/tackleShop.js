@@ -37,6 +37,10 @@ export function shopHitTest(mx, my) {
   return null;
 }
 
+// Rod colours in the comparison: bamboo pale blue, carbon gold —
+// the same two colours carry the arcs, the markers and the numbers.
+const ROD_COLORS = { bamboo: '#B4CDDF', carbon: '#FFD575', nightrod: '#C9A7EB' };
+
 function drawCastingArcs(ctx, game) {
   const tip = rodTipFor(0.1);
   const current = rodById(game.wallet.rodId);
@@ -44,16 +48,16 @@ function drawCastingArcs(ctx, game) {
   // Schematic full-charge arcs across the visible water: the landing
   // marker's reach grows with the rod's range, labelled with the numbers.
   const arcs = [
-    { rod: current, color: 'rgba(220,235,247,0.7)' },
-    { rod: selected, color: '#ffd98a' },
+    { rod: current, color: ROD_COLORS[current.id] },
+    { rod: selected, color: ROD_COLORS[selected.id] },
   ];
   for (const arc of arcs) {
     const landing = calculateCastLanding(1200, arc.rod.id, 0);
     const lx = 380 + (landing.distance / 3.0) * 300;
     const ly = surfaceYForDistance(landing.distance) + 30;
     ctx.strokeStyle = arc.color;
-    ctx.lineWidth = 3;
-    ctx.setLineDash([7, 6]);
+    ctx.lineWidth = 5;
+    ctx.setLineDash([9, 6]);
     ctx.beginPath();
     ctx.moveTo(tip.x, tip.y);
     ctx.quadraticCurveTo((tip.x + lx) / 2, Math.min(tip.y, ly) - 140, lx, ly);
@@ -61,12 +65,60 @@ function drawCastingArcs(ctx, game) {
     ctx.setLineDash([]);
     ctx.fillStyle = arc.color;
     ctx.beginPath();
-    ctx.ellipse(lx, ly + 4, 20, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(lx, ly + 4, 23, 10, 0, 0, Math.PI * 2);
     ctx.fill();
-    text(ctx, arc.rod.range.toFixed(2) + ' ' + landing.zoneId.toUpperCase(), lx, ly - 20, 22, arc.color, 'center', 600);
+    text(ctx, arc.rod.range.toFixed(2) + ' ' + landing.zoneId.toUpperCase(), lx, ly - 22, 24, arc.color, 'center', 700);
   }
-  text(ctx, 'full-charge casting arcs', 250, 668, 22, 'rgba(235,245,255,0.85)', 'center', 500);
-  text(ctx, current.name + ' (pale) · ' + selected.name + ' (gold)', 250, 694, 21, 'rgba(235,245,255,0.75)', 'center', 600);
+  drawCastRangePanel(ctx, current, selected);
+}
+
+// The comparison in one glance: how far each rod throws at full
+// charge, and how fast it sets the hook. Numbers first, big enough
+// to survive the thumbnail.
+function drawCastRangePanel(ctx, current, selected) {
+  const x = 35;
+  const y = 575;
+  const w = 680;
+  const h = 175;
+  ctx.fillStyle = 'rgba(8,23,37,0.94)';
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 14);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,140,0.32)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  text(ctx, 'CAST RANGE', x + 28, y + 44, 30, '#ffd98a');
+  text(
+    ctx,
+    current.name.replace(' ROD', '') + ' → ' + selected.name.replace(' ROD', ''),
+    x + w - 28, y + 44, 22, '#aee3ff', 'right', 600,
+  );
+
+  const fromZone = calculateCastLanding(1200, current.id, 0).zoneId.toUpperCase();
+  const toZone = calculateCastLanding(1200, selected.id, 0).zoneId.toUpperCase();
+  const fromText = current.range.toFixed(2) + ' ' + fromZone;
+  const toText = selected.range.toFixed(2) + ' ' + toZone;
+  ctx.font = '700 48px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  const fromW = ctx.measureText(fromText).width;
+  const arrowW = ctx.measureText(' → ').width;
+  const toW = ctx.measureText(toText).width;
+  let cursor = x + (w - (fromW + arrowW + toW)) / 2;
+  ctx.fillStyle = ROD_COLORS[current.id];
+  ctx.fillText(fromText, cursor, y + 104);
+  cursor += fromW;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(' → ', cursor, y + 104);
+  cursor += arrowW;
+  ctx.fillStyle = ROD_COLORS[selected.id];
+  ctx.fillText(toText, cursor, y + 104);
+
+  text(
+    ctx,
+    'HOOK ' + current.hookWindowMs + ' → ' + selected.hookWindowMs + ' ms',
+    x + w / 2, y + 150, 32, '#dcebf7', 'center', 600,
+  );
 }
 
 function gearRow(ctx, x, y, w, h, title, sub, state) {
