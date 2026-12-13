@@ -204,12 +204,16 @@ export function staminaPercent(fight) {
 
 // Breach geometry: 500ms total, apex 250ms in. Returns lift in px and
 // body angle for the renderer; the mouth stays on the line throughout.
+// The arc runs nose-up out of the water to nose-down re-entry, with an
+// extra 12 degrees of head lift folded in at the apex, so at the top
+// of the jump the head sits clearly above the tail.
 export function breachPose(fight) {
   if (fight.breachTicks < 0) return null;
   const t = fight.breachTicks / 50;
+  const arc = Math.sin(t * Math.PI);
   return {
-    lift: Math.sin(t * Math.PI) * 64,
-    angle: -0.65 + t * 1.3,
+    lift: arc * 64,
+    angle: -0.65 + t * 1.3 - (12 * Math.PI / 180) * arc,
     t,
   };
 }
