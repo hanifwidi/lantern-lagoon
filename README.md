@@ -1,10 +1,10 @@
-# lantern-lagoon
+# LANTERN LAGOON — One Dusk, One Rod, One Ledger
 
-[![make.fun · best-fishing-game-20261213-1200](https://make.fun/badge/best-fishing-game-20261213-1200.svg)](https://make.fun/c/best-fishing-game-20261213-1200)
-[![rank](https://make.fun/badge/best-fishing-game-20261213-1200/hanifwidi/lantern-lagoon/rank.svg)](https://make.fun/c/best-fishing-game-20261213-1200/leaderboard)
-[![reward](https://make.fun/badge/best-fishing-game-20261213-1200/hanifwidi/lantern-lagoon/reward.svg)](https://make.fun/c/best-fishing-game-20261213-1200)
+[![make.fun · best-fishing-game-20261213-1200](https://make.fun/badge/best-fishing-game-20261213-1200.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
+[![rank](https://make.fun/badge/best-fishing-game-20261213-1200/hanifwidi/lantern-lagoon/rank.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
+[![reward](https://make.fun/badge/best-fishing-game-20261213-1200/hanifwidi/lantern-lagoon/reward.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
 
-**LANTERN LAGOON — one dusk. One rod. One ledger.**
+**One dusk. One rod. One ledger.**
 
 A complete fishing game set on a mangrove lagoon at dusk. Fish one
 evening from 17:00 to 19:30 through four light phases — golden hour,
