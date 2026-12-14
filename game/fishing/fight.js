@@ -43,6 +43,20 @@ export function makeFightState() {
     breached: false,
     result: '', // caught | snapped | slipped | escaped
     events: [],
+    // How the hook was set, snapshotted from the bite for the HUD:
+    // the false dips read, and the press timed inside the window.
+    hookNibbles: 0,
+    hookFeint: false,
+    hookResponseMs: 0,
+    hookWindowMs: 900,
+    // Splashdown conditions behind this fish (see bites.js).
+    splashSpotId: '',
+    splashTideLabel: '',
+    splashPhaseIdx: 0,
+    splashZoneId: '',
+    splashRodId: '',
+    weightMinH: 0,
+    weightMaxH: 0,
   };
 }
 
@@ -71,6 +85,17 @@ export function beginFight(fight, bite, castDistance) {
   fight.breached = false;
   fight.result = '';
   fight.events = ['hooked'];
+  fight.hookNibbles = bite.nibbles ? bite.nibbles.length : 0;
+  fight.hookFeint = bite.species.temperament === 'Feint';
+  fight.hookResponseMs = bite.hookResponseMs || 0;
+  fight.hookWindowMs = bite.windowMs || 900;
+  fight.splashSpotId = bite.splashSpotId || '';
+  fight.splashTideLabel = bite.splashTideLabel || '';
+  fight.splashPhaseIdx = bite.splashPhaseIdx || 0;
+  fight.splashZoneId = bite.splashZoneId || '';
+  fight.splashRodId = bite.splashRodId || '';
+  fight.weightMinH = bite.weightMinH || bite.species.kgMinH;
+  fight.weightMaxH = bite.weightMaxH || bite.species.kgMaxH;
   return fight;
 }
 

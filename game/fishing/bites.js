@@ -25,6 +25,16 @@ export function makeBiteState() {
     splashTick: 0,
     biteTick: 0, // tick the real plunge begins
     windowMs: 900,
+    hookResponseMs: 0, // plunge to hook press, set when the hook lands
+    // Conditions locked in at splashdown, for the fight HUD to explain
+    // why this fish, at this size, came from this water at this hour.
+    splashSpotId: '',
+    splashTideLabel: '',
+    splashPhaseIdx: 0,
+    splashZoneId: '',
+    splashRodId: '',
+    weightMinH: 0, // the weight range the roll actually used
+    weightMaxH: 0,
     nibbles: [], // { atTick, dipMs, feint }
     events: [],
   };
@@ -65,6 +75,14 @@ export function scheduleNibbleAndBite(bite, game) {
   bite.splashTick = clock.activeTicks;
   bite.biteTick = clock.activeTicks + Math.round(waitMs / 10);
   bite.windowMs = rod.hookWindowMs;
+  bite.hookResponseMs = 0;
+  bite.splashSpotId = spotId;
+  bite.splashTideLabel = tide.label;
+  bite.splashPhaseIdx = phaseIdx;
+  bite.splashZoneId = zoneId;
+  bite.splashRodId = rodId;
+  bite.weightMinH = range.minH;
+  bite.weightMaxH = range.maxH;
   bite.phase = 'waiting';
   bite.events = [];
 
@@ -124,6 +142,7 @@ export function biteTick(bite, activeTicks, pressEdge) {
       bite.events.push('stolen');
     } else if (pressEdge) {
       bite.phase = 'hooked';
+      bite.hookResponseMs = elapsed;
       bite.events.push('hooked');
     }
   }
@@ -133,6 +152,13 @@ export function biteTick(bite, activeTicks, pressEdge) {
 export function clearBite(bite) {
   bite.phase = 'none';
   bite.species = null;
+  bite.hookResponseMs = 0;
+  bite.splashSpotId = '';
+  bite.splashTideLabel = '';
+  bite.splashZoneId = '';
+  bite.splashRodId = '';
+  bite.weightMinH = 0;
+  bite.weightMaxH = 0;
   bite.nibbles = [];
   bite.events = [];
 }
