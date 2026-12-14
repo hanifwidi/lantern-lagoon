@@ -6,7 +6,8 @@ import { PHASES, clockLabel, tideAt, windAt, windLabel } from '../fishing/dayClo
 import { SPOTS } from '../fishing/habitat.js';
 import { creelTotals, dayTotals } from '../fishing/catches.js';
 import { kgLabel } from '../fishing/species.js';
-import { fightCommand, staminaPercent, SWEET_MIN, SWEET_MAX, SNAP_AT } from '../fishing/fight.js';
+import { fightCommand, staminaPercent } from '../fishing/fight.js';
+import { rodById } from '../fishing/gear.js';
 import { drawFishBySpecies } from '../art/fish.js';
 import { VIEW } from '../art/lagoon.js';
 
@@ -41,11 +42,15 @@ export function drawFishingHud(ctx, game) {
 
   // Top-left cluster: clock, phase, spot, tide. Wind and the spot
   // chips are cast-decision tools — mid-fight they step aside so the
-  // fish, the line and the tension meter own the frame.
+  // fish, the line and the tension meter own the frame. In their
+  // place the fight shows why this fish came from this water: the
+  // splashdown conditions that shaped its size and timing.
   const fighting = game.state === 'fight';
-  panel(ctx, 14, 12, 500, fighting ? 102 : 148);
+  panel(ctx, 14, 12, 500, 144);
   text(ctx, clockLabel(clock.activeTicks) + ' · ' + phase.name, 28, 56, 38, '#ffffff');
-  text(ctx, spot.name + ' · ' + tide.label + ' TIDE', 28, 94, 29, '#ffd98a');
+  const tideShown = fighting && game.fight.splashTideLabel ? game.fight.splashTideLabel : tide.label;
+  text(ctx, spot.name + ' · ' + tideShown + ' TIDE', 28, 94, 29, '#ffd98a');
+  if (fighting) drawSplashReason(ctx, game);
   if (!fighting) text(ctx, windLabel(windAt(clock.activeTicks)), 500, 56, 24, '#aee3ff', 'right', 600);
   for (const chip of fighting ? [] : SPOT_CHIPS) {
     const active = game.spotId === chip.id;
@@ -70,46 +75,77 @@ export function drawFishingHud(ctx, game) {
   drawHint(ctx, game);
 }
 
+// The third HUD line during a fight: the splashdown rule that shaped
+// this fish. A raised weight floor (low-tide roots catfish) outranks
+// the night notes, which outrank the plain weight range it rolled in.
+function drawSplashReason(ctx, game) {
+  const fight = game.fight;
+  const species = fight.species;
+  if (!species) return;
+  const short = species.name.split(' ').pop().toUpperCase();
+  const rod = rodById(fight.splashRodId || game.rodId);
+  let label;
+  let value;
+  if (fight.weightMinH > species.kgMinH) {
+    label = short + ' MIN ';
+    value = kgLabel(species.kgMinH) + ' → ' + kgLabel(fight.weightMinH) + ' KG';
+  } else if (species.id === 'koi' && fight.splashSpotId === 'pier' && fight.splashPhaseIdx === 3) {
+    label = short + ' · ';
+    value = 'NIGHT-ONLY SPECIES';
+  } else if (fight.splashPhaseIdx === 3 && rod.nightBiteCutMs > 0) {
+    label = 'NIGHT BITE ';
+    value = '−' + (rod.nightBiteCutMs / 1000).toFixed(2) + ' s';
+  } else {
+    label = short + ' ';
+    value = kgLabel(fight.weightMinH) + '–' + kgLabel(fight.weightMaxH) + ' KG · ' + (fight.splashZoneId || '').toUpperCase();
+  }
+  ctx.font = '700 26px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#B7D9E8';
+  ctx.fillText(label, 28, 140);
+  ctx.fillStyle = '#FFD575';
+  ctx.fillText(value, 28 + ctx.measureText(label).width, 140);
+}
+
 function drawFightCluster(ctx, game) {
   const fight = game.fight;
   const x = 390;
   const y = 618;
   const w = 500;
-  panel(ctx, x - 16, y - 44, w + 32, 150, 0.88);
+  // Deep panel, taller than the meter needs: the bottom row is the
+  // hook evidence — the false dips read and the press that beat them.
+  ctx.fillStyle = 'rgba(8,23,37,0.94)';
+  ctx.beginPath();
+  ctx.roundRect(373, 574, 534, 204, 14);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,140,0.32)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
   const tensionNow = Math.round(fight.tension / 100);
   text(ctx, 'TENSION ' + tensionNow, x, y, 38, '#ffffff');
   const command = fightCommand(fight);
   text(ctx, command, x + w, y, 34, command === 'LET IT RUN' ? '#ff8a70' : '#8fe388', 'right');
 
-  // tension meter: slack blue, sweet green with brackets, danger hatched
+  // Tension meter: the five zones stay painted at full strength —
+  // slip, slack, sweet, strain, snap — and a white needle with a
+  // dark outline rides them, so the safe band reads at a glance.
   const barY = y + 14;
-  ctx.fillStyle = 'rgba(90,140,190,0.55)';
-  ctx.fillRect(x, barY, (SWEET_MIN / 10000) * w, 20);
-  ctx.fillStyle = 'rgba(70,190,110,0.6)';
-  ctx.fillRect(x + (SWEET_MIN / 10000) * w, barY, ((SWEET_MAX - SWEET_MIN) / 10000) * w, 20);
-  ctx.fillStyle = 'rgba(220,80,60,0.5)';
-  ctx.fillRect(x + (SNAP_AT / 10000) * w, barY, ((10000 - SNAP_AT) / 10000) * w, 20);
-  ctx.strokeStyle = 'rgba(255,120,90,0.8)';
-  ctx.lineWidth = 2;
-  for (let hx = x + (SNAP_AT / 10000) * w + 4; hx < x + w; hx += 9) {
-    ctx.beginPath();
-    ctx.moveTo(hx, barY + 20);
-    ctx.lineTo(hx + 6, barY);
-    ctx.stroke();
+  const zones = [
+    [0, 8, '#527BA4'], [8, 35, '#284459'], [35, 70, '#46CB87'],
+    [70, 92, '#D59A46'], [92, 100, '#ED625A'],
+  ];
+  for (const [from, to, color] of zones) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x + (from / 100) * w, barY, ((to - from) / 100) * w, 20);
   }
-  ctx.fillStyle = fight.tension >= SNAP_AT ? '#ff5a3c' : fight.tension >= SWEET_MIN && fight.tension <= SWEET_MAX ? '#57d977' : '#ffc44d';
-  ctx.fillRect(x, barY, (fight.tension / 10000) * w, 20);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2.4;
-  const sweetX0 = x + (SWEET_MIN / 10000) * w;
-  const sweetX1 = x + (SWEET_MAX / 10000) * w;
-  ctx.beginPath();
-  ctx.moveTo(sweetX0, barY - 5); ctx.lineTo(sweetX0, barY + 25);
-  ctx.moveTo(sweetX1, barY - 5); ctx.lineTo(sweetX1, barY + 25);
-  ctx.stroke();
   ctx.strokeStyle = 'rgba(255,255,255,0.45)';
   ctx.lineWidth = 1.4;
   ctx.strokeRect(x, barY, w, 20);
+  const needleX = x + (fight.tension / 10000) * w;
+  ctx.fillStyle = '#0A1622';
+  ctx.fillRect(needleX - 3.5, barY - 4, 7, 28);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(needleX - 2.5, barY - 3, 5, 26);
 
   const staminaPct = Math.round(staminaPercent(fight));
   const shortName = fight.species.name.split(' ').pop().toUpperCase();
@@ -118,11 +154,29 @@ function drawFightCluster(ctx, game) {
   ctx.fillRect(x, barY + 56, w, 13);
   ctx.fillStyle = '#6fc3ff';
   ctx.fillRect(x, barY + 56, (fight.stamina / fight.staminaMax) * w, 13);
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
   ctx.strokeRect(x, barY + 56, w, 13);
   const dirLabel = fight.cyclePhase === 'windup'
     ? 'IT WINDS UP…'
     : fight.direction === 'deep' ? 'DIVING DEEP' : fight.direction === 'left' ? 'RUNNING LEFT' : 'RUNNING RIGHT';
   text(ctx, dirLabel, x + w, barY + 48, 22, '#ffd98a', 'right', 600);
+
+  // Hook evidence: how many false dips were read, and how fast the
+  // press landed inside the rod's window. Real numbers from the bite.
+  ctx.fillStyle = '#45687A';
+  ctx.fillRect(390, 719, 500, 1);
+  const dipLabel = fight.hookFeint
+    ? (fight.hookNibbles === 1 ? 'FEINT' : 'FEINTS')
+    : (fight.hookNibbles === 1 ? 'NIBBLE' : 'NIBBLES');
+  const evidenceLeft = fight.hookNibbles + ' ' + dipLabel + ' · ';
+  const evidenceRight = 'HOOK ' + fight.hookResponseMs + ' / ' + fight.hookWindowMs + ' ms';
+  ctx.font = '700 26px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  const evidenceX = 640 - (ctx.measureText(evidenceLeft).width + ctx.measureText(evidenceRight).width) / 2;
+  ctx.fillStyle = '#F0F6FA';
+  ctx.fillText(evidenceLeft, evidenceX, 758);
+  ctx.fillStyle = '#FFD575';
+  ctx.fillText(evidenceRight, evidenceX + ctx.measureText(evidenceLeft).width, 758);
 }
 
 function drawChargeCluster(ctx, game) {
@@ -230,8 +284,8 @@ export function drawLandingPresentation(ctx, game) {
   ctx.stroke();
   text(
     ctx,
-    day.count + ' FISH · ' + kgLabel(day.kgH) + ' KG · ' + day.gross + ' COINS',
-    640, 694, 42, '#FFE4A0', 'center', 700,
+    day.count + ' FISH · ' + kgLabel(day.kgH) + ' KG · DAY VALUE ' + day.gross,
+    640, 694, 40, '#FFE4A0', 'center', 700,
   );
   void t;
 }

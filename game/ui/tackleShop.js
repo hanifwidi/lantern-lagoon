@@ -9,7 +9,7 @@ import { panel, text } from './fishingHud.js';
 import { VIEW } from '../art/lagoon.js';
 import { rodTipFor } from '../art/angler.js';
 
-export const SHOP_PANEL = { x: 756, y: 60, w: 504, h: 680 };
+export const SHOP_PANEL = { x: 756, y: 60, w: 504, h: 708 };
 
 export function shopRows() {
   const rows = [];
@@ -67,7 +67,8 @@ function drawCastingArcs(ctx, game) {
     ctx.beginPath();
     ctx.ellipse(lx, ly + 4, 23, 10, 0, 0, Math.PI * 2);
     ctx.fill();
-    text(ctx, arc.rod.range.toFixed(2) + ' ' + landing.zoneId.toUpperCase(), lx, ly - 22, 24, arc.color, 'center', 700);
+    // Label below the marker, clear of the dashed arc landing on it.
+    text(ctx, arc.rod.range.toFixed(2) + ' ' + landing.zoneId.toUpperCase(), lx, ly + 38, 24, arc.color, 'center', 700);
   }
   drawCastRangePanel(ctx, current, selected);
 }
@@ -194,15 +195,8 @@ export function drawGearComparison(ctx, game) {
     }
   }
 
-  // comparison line for the selected rod
-  if (selected.id !== current.id) {
-    panel(ctx, x + 24, 612, w - 48, 38, 0.9);
-    text(
-      ctx,
-      'range ' + current.range.toFixed(2) + ' → ' + selected.range.toFixed(2) + ' · hook ' + current.hookWindowMs + '→' + selected.hookWindowMs + 'ms · ' + selected.price + ' coins',
-      x + w / 2, 638, 19, '#ffe9b8', 'center', 600,
-    );
-  }
+  // No comparison strip here: the CAST RANGE panel and the selected
+  // rod's own card already carry range, hook window and price.
 
   // line repair / re-splice
   const repairState = !game.wallet.lineBroken ? 'owned' : game.wallet.coins >= REPAIR_PRICE ? 'buyable' : 'poor';
@@ -213,6 +207,6 @@ export function drawGearComparison(ctx, game) {
     repairState,
   );
 
-  text(ctx, 'press B to close', x + w / 2, 736, 22, 'rgba(230,240,250,0.7)', 'center', 500);
+  text(ctx, 'B · CLOSE', x + w / 2, 747, 24, '#B7D9E8', 'center', 700);
   void VIEW;
 }
