@@ -328,16 +328,18 @@ export function drawGame(ctx, game) {
   const sky = drawMangroveLagoon(ctx, game.clock, timeSec);
   const fight = game.fight;
   const breach = fight.active ? breachPose(fight) : null;
-  const fracture = breach ? { y: fight.surfaceY, strength: Math.sin(breach.t * Math.PI) } : null;
+  const fracture = breach
+    ? { y: fight.surfaceY, x: fight.fishX, len: fishLengthForCatch(fight.kgH), strength: Math.sin(breach.t * Math.PI) }
+    : null;
   drawWaterReflections(ctx, sky, game.clock, timeSec, fracture);
 
   const activeZone = game.state === 'charging'
     ? game.projected.zoneId
     : (game.state === 'waiting' || game.state === 'bite' || game.state === 'fight') ? game.cast.zoneId : null;
   // The zone map belongs to the cast decision: during the fight it
-  // would only compete with the fish, and the shop and ledger carry
-  // their own readings of the water.
-  if (game.state !== 'fight' && game.state !== 'shop' && game.state !== 'ledger') {
+  // would only compete with the fish, the landing modal owns its
+  // frame, and the shop and ledger carry their own readings.
+  if (game.state !== 'fight' && game.state !== 'shop' && game.state !== 'ledger' && game.state !== 'landing') {
     drawCastZones(ctx, activeZone, game.state === 'charging');
   }
   if (game.spotId === 'roots') drawExposedRoots(ctx, game.clock, tideAt(game.clock.activeTicks).label);
@@ -412,8 +414,13 @@ export function drawGame(ctx, game) {
     drawEveningLedger(ctx, game);
     return;
   }
+  // The landing presentation stands alone: no spot chips, wind or
+  // footer behind the modal — the fish and its numbers own the frame.
+  if (game.state === 'landing') {
+    drawLandingPresentation(ctx, game);
+    return;
+  }
   drawFishingHud(ctx, game);
-  if (game.state === 'landing') drawLandingPresentation(ctx, game);
   if (game.state === 'broken') drawBrokenLinePanel(ctx, game);
   if (game.state === 'resplice') drawRespliceProgress(ctx, game);
   if (game.state === 'journal') drawSpeciesJournal(ctx, game);
