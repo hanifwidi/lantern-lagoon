@@ -278,8 +278,8 @@ export function drawFishBySpecies(ctx, speciesId, x, y, size, opts = {}) {
       ctx.moveTo(size * 0.5, -hgt * 0.08);
       ctx.quadraticCurveTo(size * 0.42, hgt * 0.02, size * 0.38, -hgt * 0.04);
     } else {
-      ctx.moveTo(size * 0.5, hgt * 0.04);
-      ctx.quadraticCurveTo(size * 0.42, hgt * 0.1, size * 0.38, hgt * 0.04);
+      ctx.moveTo(size * 0.5, -hgt * 0.02);
+      ctx.quadraticCurveTo(size * 0.42, hgt * 0.05, size * 0.38, -hgt * 0.01);
     }
     ctx.stroke();
     if (speciesId === 'catfish') drawCatfishBarbels(ctx, size, hgt);
@@ -300,9 +300,11 @@ export function drawFishBySpecies(ctx, speciesId, x, y, size, opts = {}) {
   ctx.restore();
 }
 
-// The mouth point the line anchors to, in world coordinates.
+// The mouth point the line anchors to, in world coordinates: the
+// upper lip, so the line leaves the head above the eye instead of
+// crossing the face to reach the mouth's centre.
 export function fishMouthPoint(x, y, size, flip, angle) {
-  const local = { x: size * 0.5, y: 0 };
+  const local = { x: size * 0.476, y: -size * 0.048 };
   const cos = Math.cos(angle || 0);
   const sin = Math.sin(angle || 0);
   const rx = local.x * cos - local.y * sin;

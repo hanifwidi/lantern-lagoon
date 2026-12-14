@@ -72,88 +72,95 @@ export function drawSplashBurst(ctx, x, y, ageTicks, seedTick, power = 1, count 
 }
 
 // The breach: one irregular splash where the body breaks the surface.
-// It is painted in two layers — shadow and foam arcs on the water
-// first, then (after the fish) a torn crown and droplets thrown
-// 20–85px up, so the spray reads in front of the body it burst from.
-// A single torn patch of water, never two matching fountains.
+// It is painted in two layers — the fish's surface shadow and two
+// broken foam crescents on the water first, then (after the fish) a
+// front crescent overlapping the belly and spray thrown toward the
+// tail, so the burst reads as torn water, never as bubbles.
 export function drawBreachAndSplash(ctx, fishX, surfaceY, breachT, seedTick) {
   const spread = Math.sin(Math.min(1, breachT) * Math.PI);
 
-  // soft dark shadow of the airborne fish, 260px wide
-  ctx.fillStyle = 'rgba(4,12,22,0.22)';
+  // the airborne fish's shadow on the surface: 235x26px at 24%
+  ctx.fillStyle = 'rgba(4,12,22,0.24)';
   ctx.beginPath();
-  ctx.ellipse(fishX + 14, surfaceY + 16, 130, 12 + spread * 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(fishX + 6, surfaceY + 10, 117.5, 13, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // three asymmetric broken foam arcs around the tear
-  ctx.strokeStyle = '#BCEBEE';
+  // two overlapping crescents of broken foam around the tear,
+  // segments all different lengths so the ring never closes
+  ctx.strokeStyle = '#C9F3F5';
   ctx.lineCap = 'round';
-  const arcs = [
-    { cx: fishX - 52, cy: surfaceY + 8, rx: 98, ry: 16, a0: 0.15, a1: 2.5, w: 4, alpha: 0.85 },
-    { cx: fishX + 58, cy: surfaceY + 12, rx: 132, ry: 20, a0: 2.9, a1: 5.6, w: 3.6, alpha: 0.7 },
-    { cx: fishX + 2, cy: surfaceY + 5, rx: 62, ry: 11, a0: 3.4, a1: 6.0, w: 3.2, alpha: 0.95 },
+  const crescents = [
+    {
+      cx: fishX - 16, cy: surfaceY + 6, rx: 118, ry: 15,
+      segments: [[0.15, 1.7, 5, 0.8], [2.05, 3.4, 4, 0.65], [3.9, 5.2, 3.4, 0.72]],
+    },
+    {
+      cx: fishX + 30, cy: surfaceY + 12, rx: 90, ry: 11,
+      segments: [[2.8, 4.6, 4.2, 0.68], [5.0, 6.1, 3.4, 0.78]],
+    },
   ];
-  for (const arc of arcs) {
-    ctx.globalAlpha = arc.alpha * (0.45 + spread * 0.55);
-    ctx.lineWidth = arc.w;
+  for (const crescent of crescents) {
+    for (const [a0, a1, w, alpha] of crescent.segments) {
+      ctx.globalAlpha = alpha * (0.5 + spread * 0.5);
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.ellipse(crescent.cx, crescent.cy, crescent.rx * (0.72 + spread * 0.28), crescent.ry, 0, a0, a1);
+      ctx.stroke();
+    }
+  }
+  // short detached foam dashes trailing toward the tail side
+  for (let i = 0; i < 5; i++) {
+    const dx = fishX - 60 - i * 22 - hash01(seedTick + i * 9) * 14;
+    const dy = surfaceY + 8 + hash01(seedTick + i * 4) * 10;
+    ctx.globalAlpha = 0.5 * (0.5 + spread * 0.5);
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(arc.cx, arc.cy, arc.rx * (0.6 + spread * 0.4), arc.ry, 0, arc.a0, arc.a1);
-    ctx.stroke();
-    // a short detached dash keeps each arc reading as broken foam
-    ctx.beginPath();
-    ctx.ellipse(arc.cx, arc.cy, arc.rx * (0.6 + spread * 0.4), arc.ry, 0, arc.a1 + 0.35, arc.a1 + 0.8);
+    ctx.ellipse(dx, dy, 10 + hash01(seedTick + i * 6) * 12, 3.4, 0, 0.2, 2.6);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  void seedTick;
 }
 
-// The front half of the breach, painted over the fish: foam boiling
-// along the waterline where the body tore through, a ragged crown
-// sheet, and droplets in the air.
+// The front half of the breach, painted over the fish: a foam
+// crescent crossing the belly where it still touches the water, thin
+// foam patches at the waterline, and spray drifting toward the tail.
 export function drawBreachForeground(ctx, fishX, surfaceY, breachT, seedTick) {
   const spread = Math.sin(Math.min(1, breachT) * Math.PI);
-  // Splash origin spans roughly fishX-50 .. fishX+106 at the surface.
-  const originX = fishX - 50;
-  const originW = 156;
+  // Splash origin spans fishX-74 .. fishX+126 at the surface.
+  const originX = fishX - 74;
+  const originW = 200;
 
-  // overlapping foam blobs boiling at the waterline, denser toward
-  // the head side, overlapping the belly where it still touches
-  for (let i = 0; i < 11; i++) {
-    const bx = originX + (i / 10) * originW + (hash01(seedTick + i * 7) - 0.5) * 16;
-    const lean = 1 - Math.abs(i / 10 - 0.6) * 0.85;
-    const bh = (8 + hash01(seedTick + i * 11) * 20) * spread * lean;
-    ctx.fillStyle = i % 3 === 0 ? 'rgba(188,235,238,0.85)' : 'rgba(240,250,255,0.8)';
+  // front crescent over the belly's waterline, broken like the back one
+  ctx.strokeStyle = '#C9F3F5';
+  ctx.lineCap = 'round';
+  const front = [[0.4, 2.2, 4.5, 0.8], [2.6, 3.6, 3.6, 0.68]];
+  for (const [a0, a1, w, alpha] of front) {
+    ctx.globalAlpha = alpha * (0.5 + spread * 0.5);
+    ctx.lineWidth = w;
     ctx.beginPath();
-    ctx.ellipse(bx, surfaceY + 4 - bh * 0.35, 15 + hash01(seedTick + i * 5) * 15, 6 + bh * 0.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(fishX + 8, surfaceY + 8, 104 * (0.72 + spread * 0.28), 13, 0, a0, a1);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // thin foam patches boiling flat at the waterline
+  for (let i = 0; i < 7; i++) {
+    const bx = originX + (i / 6) * originW + (hash01(seedTick + i * 7) - 0.5) * 18;
+    ctx.fillStyle = 'rgba(201,243,245,' + (0.45 + hash01(seedTick + i * 3) * 0.2).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.ellipse(bx, surfaceY + 3 + hash01(seedTick + i * 5) * 5, 16 + hash01(seedTick + i * 11) * 16, 3.5 + hash01(seedTick + i * 13) * 3, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // ragged crown: a single torn sheet of water, peaks all different
-  ctx.fillStyle = 'rgba(242,251,255,0.72)';
-  ctx.beginPath();
-  ctx.moveTo(originX - 8, surfaceY + 6);
-  const peaks = 7;
-  for (let i = 0; i <= peaks; i++) {
-    const px = originX + (i / peaks) * originW;
-    const peakH = (12 + hash01(seedTick + i * 13) * 30) * spread * (1 - Math.abs(i / peaks - 0.58) * 0.7);
-    ctx.lineTo(px, surfaceY - peakH);
-    if (i < peaks) {
-      const vx = originX + ((i + 0.5) / peaks) * originW;
-      ctx.lineTo(vx, surfaceY - peakH * 0.3);
-    }
-  }
-  ctx.lineTo(originX + originW + 10, surfaceY + 6);
-  ctx.closePath();
-  ctx.fill();
-
-  // droplets thrown up off the tear, 20–85px, radius 2–6px
-  ctx.fillStyle = 'rgba(242,251,255,0.95)';
-  for (let i = 0; i < 24; i++) {
-    const dx = hash01(seedTick + i * 3) * originW - 4;
-    const rise = (20 + hash01(seedTick + i * 5) * 65) * spread;
-    const drift = (hash01(seedTick + i * 7) - 0.38) * 34 * breachT;
-    const r = 2 + hash01(seedTick + i * 11) * 4;
+  // spray: 18 droplets thrown up and toward the tail (left), kept
+  // lower on the head side so the eye and line stay clear
+  ctx.fillStyle = 'rgba(242,251,255,0.9)';
+  for (let i = 0; i < 18; i++) {
+    const dx = hash01(seedTick + i * 3) * originW;
+    let rise = (16 + hash01(seedTick + i * 5) * 54) * spread;
+    if (dx > 150) rise *= 0.55;
+    const drift = -(8 + hash01(seedTick + i * 7) * 38) * breachT + (hash01(seedTick + i * 17) - 0.5) * 10;
+    const r = 1.2 + hash01(seedTick + i * 11) * 1.3;
     ctx.beginPath();
     ctx.arc(originX + dx + drift, surfaceY - rise, r, 0, Math.PI * 2);
     ctx.fill();

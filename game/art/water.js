@@ -4,26 +4,28 @@
 import { VIEW, PIER } from './lagoon.js';
 import { waterXForDistance } from '../fishing/casting.js';
 
+// Deterministic cosmetic hash for reflection jitter: visual noise
+// only, never the gameplay stream.
+function hash01(n) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
 export function drawWaterReflections(ctx, sky, clock, timeSec, fracture) {
+  // The lagoon's own palette: lit at the horizon, deep in the
+  // foreground, so the warm reflections carry the frame.
   const grad = ctx.createLinearGradient(0, VIEW.horizon, 0, VIEW.h);
-  grad.addColorStop(0, sky[3]);
-  grad.addColorStop(1, sky[4]);
+  grad.addColorStop(0, '#315D70');
+  grad.addColorStop((430 - VIEW.horizon) / (VIEW.h - VIEW.horizon), '#16465C');
+  grad.addColorStop(1, '#09283B');
   ctx.fillStyle = grad;
   ctx.fillRect(0, VIEW.horizon, VIEW.w, VIEW.h - VIEW.horizon);
+  void sky;
 
-  // sun glitter path
-  if (clock.phaseIdx < 3) {
-    ctx.fillStyle = 'rgba(255,220,150,0.15)';
-    for (let i = 0; i < 20; i++) {
-      const y = VIEW.horizon + 14 + i * 24;
-      const w = 26 + i * 8;
-      const wob = Math.sin(timeSec * 1.4 + i * 1.7) * 13;
-      ctx.fillRect(790 - w / 2 + wob, y, w, 3);
-    }
-  }
+  drawLightColumn(ctx, clock, timeSec);
 
-  // wave lines
-  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+  // wave lines, kept quiet so the water behind the line stays calm
+  ctx.strokeStyle = 'rgba(255,255,255,0.07)';
   ctx.lineWidth = 1.6;
   for (let row = 0; row < 10; row++) {
     const y = VIEW.horizon + 30 + row * 52;
@@ -35,19 +37,42 @@ export function drawWaterReflections(ctx, sky, clock, timeSec, fracture) {
     ctx.stroke();
   }
 
-  drawLanternReflection(ctx, PIER.lanternX, clock, timeSec, fracture);
-  drawLanternReflection(ctx, 1180, clock, timeSec, null);
+  drawLanternReflection(ctx, PIER.lanternX, clock, timeSec, fracture, 18, 27, 34);
+  drawLanternReflection(ctx, 1180, clock, timeSec, null, 12, 30, 16);
+  if (fracture && fracture.x) drawFishReflection(ctx, fracture);
 }
 
-// A column of amber dashes under a lantern. Near a breaching fish the
-// dashes scatter — the reflection fractures where the fish breaks it.
-function drawLanternReflection(ctx, x, clock, timeSec, fracture) {
+// The low sun's (later the moon's) broken glitter column: short warm
+// highlights, wider and dimmer with depth, never a solid path.
+function drawLightColumn(ctx, clock, timeSec) {
+  const dayT = Math.min(1, clock.activeTicks / 24000);
+  const lightX = clock.phaseIdx < 3 ? 860 - dayT * 140 : 1064;
+  for (let i = 0; i < 21; i++) {
+    const y = VIEW.horizon + 17 + i * 21;
+    const depth = i / 20;
+    const w = Math.min(95, 12 + depth * 70 + hash01(i * 3 + 1) * 13);
+    const offset = (hash01(i * 5 + 2) - 0.5) * 36 + Math.sin(timeSec * 1.3 + i * 1.9) * 6;
+    const alpha = (0.08 + hash01(i * 7 + 3) * 0.27) * (1 - depth * 0.45);
+    ctx.fillStyle = i % 2 === 0
+      ? 'rgba(255,211,131,' + alpha.toFixed(3) + ')'
+      : 'rgba(255,232,175,' + alpha.toFixed(3) + ')';
+    ctx.fillRect(lightX - w / 2 + offset, y, w, 3);
+    // a second shorter dash breaks most rows into two glints
+    if (hash01(i * 11 + 4) > 0.45) {
+      ctx.fillRect(lightX + w * 0.18 + offset * 0.6, y + 5, w * 0.38, 2.4);
+    }
+  }
+}
+
+// A column of amber dashes under a lantern, reaching down the water.
+// Near a breaching fish the dashes scatter — the reflection fractures
+// where the fish breaks it.
+function drawLanternReflection(ctx, x, clock, timeSec, fracture, count, step, maxW) {
   if (clock.phaseIdx < 2) return;
-  ctx.fillStyle = 'rgba(255,196,96,0.22)';
-  for (let i = 0; i < 14; i++) {
-    const y = VIEW.horizon + 44 + i * 30;
-    let w = 6 + i * 2.1;
-    let offset = Math.sin(timeSec * 2.1 + i * 1.9) * 4;
+  for (let i = 0; i < count; i++) {
+    const y = VIEW.horizon + 47 + i * step;
+    let w = 6 + (i / Math.max(1, count - 1)) * (maxW - 6);
+    let offset = Math.sin(timeSec * 2.1 + i * 1.9) * 4 + (hash01(i * 13 + x) - 0.5) * 6;
     if (fracture) {
       const dy = Math.abs(y - fracture.y);
       if (dy < 90) {
@@ -56,7 +81,24 @@ function drawLanternReflection(ctx, x, clock, timeSec, fracture) {
         w *= 1 - scatter * 0.4;
       }
     }
+    const alpha = 0.3 - (i / count) * 0.18;
+    ctx.fillStyle = 'rgba(255,211,131,' + alpha.toFixed(3) + ')';
     ctx.fillRect(x - w / 2 + offset, y, w, 3.4);
+  }
+}
+
+// The breaching fish mirrored below the splash: dark, distorted and
+// broken into streaks that shorten as they sink.
+function drawFishReflection(ctx, fracture) {
+  const len = fracture.len || 220;
+  for (let i = 0; i < 6; i++) {
+    const y = fracture.y + 22 + i * 12;
+    const w = len * (0.72 - i * 0.09);
+    const offset = (hash01(i * 7 + 3) - 0.5) * 34;
+    const alpha = 0.34 * fracture.strength * (1 - i * 0.13);
+    ctx.fillStyle = 'rgba(3,10,18,' + alpha.toFixed(3) + ')';
+    ctx.fillRect(fracture.x - w / 2 + offset, y, w * 0.58, 4);
+    ctx.fillRect(fracture.x + w * 0.14 + offset * 0.7, y + 2, w * 0.3, 3);
   }
 }
 
@@ -128,35 +170,59 @@ export function drawRipples(ctx, ripples) {
   }
 }
 
-// Mangrove root knees breaking the surface at the Roots spot: short
-// dark verticals with a waterline break, denser and taller at low tide.
+// Mangrove roots at the Roots spot: one branching system spanning
+// x 400–660 — knees of uneven height joined by diagonal roots that
+// arc between neighbours, taller and denser at low tide. Drawn low
+// on the water so the line's airspace stays calm.
 export function drawExposedRoots(ctx, clock, tideLabel) {
   const low = tideLabel === 'LOW';
-  const clusters = low ? [448, 540, 632] : [500, 610];
-  for (const cx of clusters) {
-    const baseY = 486 + (cx % 40);
-    for (let i = -1; i <= 1; i++) {
-      const x = cx + i * 20;
-      const h = (low ? 36 : 22) - Math.abs(i) * 7;
-      ctx.strokeStyle = 'rgba(13,26,38,0.92)';
-      ctx.lineWidth = 8;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x, baseY + 16);
-      ctx.quadraticCurveTo(x + i * 4, baseY - h * 0.4, x + i * 7, baseY - h);
-      ctx.stroke();
-    }
-    // a root arc joining the knees under the surface
-    ctx.strokeStyle = 'rgba(13,26,38,0.55)';
-    ctx.lineWidth = 5;
+  const knees = low
+    ? [{ x: 414, h: 30, lean: -6 }, { x: 478, h: 44, lean: 5 }, { x: 548, h: 37, lean: -4 }, { x: 618, h: 28, lean: 7 }]
+    : [{ x: 470, h: 22, lean: 4 }, { x: 580, h: 18, lean: -5 }];
+  const baseY = 498;
+  ctx.lineCap = 'round';
+
+  // connecting roots first: diagonals arcing knee to knee, some
+  // breaking the surface, some running just under it
+  ctx.strokeStyle = 'rgba(13,26,38,0.6)';
+  ctx.lineWidth = 5;
+  for (let i = 0; i < knees.length - 1; i++) {
+    const a = knees[i];
+    const b = knees[i + 1];
     ctx.beginPath();
-    ctx.moveTo(cx - 30, baseY + 12);
-    ctx.quadraticCurveTo(cx, baseY - 6, cx + 30, baseY + 12);
+    ctx.moveTo(a.x, baseY + 12);
+    ctx.quadraticCurveTo((a.x + b.x) / 2, baseY - 10 - (i % 2) * 6, b.x, baseY + 12);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.ellipse(cx, baseY + 14, 44, 6, 0, 0, Math.PI * 2);
+    ctx.moveTo(a.x + a.lean, baseY - a.h * 0.45);
+    ctx.quadraticCurveTo((a.x + b.x) / 2 + 8, baseY - 4, b.x + b.lean * 0.4, baseY - b.h * 0.3);
     ctx.stroke();
   }
+
+  for (const knee of knees) {
+    // main knee, leaning its own way
+    ctx.strokeStyle = 'rgba(13,26,38,0.92)';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(knee.x, baseY + 18);
+    ctx.quadraticCurveTo(knee.x + knee.lean * 0.4, baseY - knee.h * 0.4, knee.x + knee.lean, baseY - knee.h);
+    ctx.stroke();
+    // two side shoots branching off the knee at uneven angles
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(knee.x + knee.lean * 0.3, baseY - knee.h * 0.3);
+    ctx.quadraticCurveTo(knee.x - 14, baseY - knee.h * 0.5, knee.x - 24, baseY - knee.h * 0.72);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(knee.x + knee.lean * 0.5, baseY - knee.h * 0.55);
+    ctx.quadraticCurveTo(knee.x + 12, baseY - knee.h * 0.7, knee.x + 20, baseY - knee.h * 0.6);
+    ctx.stroke();
+    // waterline break around the knee
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(knee.x, baseY + 15, 30, 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  void clock;
 }

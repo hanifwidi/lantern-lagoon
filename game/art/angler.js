@@ -88,23 +88,24 @@ export function drawAnglerAndBentRod(ctx, bend01, timeSec, casting) {
 }
 
 // Line sag follows tension: slack below 20, a slight curve near 50,
-// nearly straight above 80. The core stays 3px so it survives shrinking.
+// nearly straight above 80. A dark under-stroke keeps the warm-white
+// core readable over bright water and the fish's own flank.
 export function drawLineToMouth(ctx, tip, mouth, tension01) {
   const sag = tension01 < 0.2
-    ? 70 + (0.2 - tension01) * 160
+    ? 40 + (0.2 - tension01) * 150
     : tension01 > 0.8
-      ? 6
-      : 46 - (tension01 - 0.2) * 66;
+      ? 5
+      : 40 - (tension01 - 0.2) * 58;
   const midX = (tip.x + mouth.x) / 2;
   const midY = (tip.y + mouth.y) / 2 + Math.max(4, sag);
-  ctx.strokeStyle = 'rgba(255,240,200,0.28)';
+  ctx.strokeStyle = 'rgba(10,22,34,0.4)';
   ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.moveTo(tip.x, tip.y);
   ctx.quadraticCurveTo(midX, midY, mouth.x, mouth.y);
   ctx.stroke();
-  ctx.strokeStyle = tension01 > 0.85 ? '#ffd98a' : '#fdf6e0';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = tension01 > 0.85 ? '#ffe9b0' : '#fff6dc';
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
   ctx.moveTo(tip.x, tip.y);
   ctx.quadraticCurveTo(midX, midY, mouth.x, mouth.y);
